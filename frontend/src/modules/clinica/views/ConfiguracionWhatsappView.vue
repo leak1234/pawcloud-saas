@@ -27,7 +27,7 @@
               <h4 class="fw-bold text-dark mb-2">Escanea el Código QR</h4>
               <p class="text-secondary small">Abre WhatsApp ➔ Dispositivos vinculados ➔ Escanear</p>
               <div class="bg-white p-3 d-inline-block rounded-3 my-3 shadow-sm border">
-                <img :src="qrCode" alt="Código de conexión" style="width: 250px; height: 250px;" />
+                <img v-if="qrCode" :src="qrCode" alt="Código de conexión" style="width: 250px; height: 250px;" />
               </div>
               <div class="d-flex justify-content-center align-items-center gap-2 text-primary small fw-bold">
                 <div class="spinner-border spinner-border-sm" role="status"></div>
@@ -57,6 +57,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../core/services/api.js';
 import { useWhatsapp } from '../composables/useWhatsapp';
 
 const clinicaId = sessionStorage.getItem('clinica_id');
@@ -72,7 +73,7 @@ let vigilanteConexion = null;
 // Pregunta al servidor si ya estamos conectados
 const verificarEstado = async () => {
   try {
-    const res = await fetch(`http://localhost:5000/api/whatsapp/instancia/${clinicaId}/estado`);
+    const res = await authFetch(`/api/whatsapp/instancia/${clinicaId}/estado`);
     if (res.ok) {
       const data = await res.json();
       if (data.status === 'CONNECTED') {
@@ -92,14 +93,13 @@ const verificarEstado = async () => {
 const obtenerQR = async () => {
     loading.value = true;
     try {
-        const res = await fetch(`http://localhost:5000/api/whatsapp/instancia/${clinicaId}/conectar`, { 
+        const res = await authFetch(`/api/whatsapp/instancia/${clinicaId}/conectar`, { 
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
         });
         
         if (res.ok) {
             const data = await res.json();
-            if (data.status === 'SCAN_QR') {
+            if (data.status === 'SCAN_QR' && data.qr) {
                 qrCode.value = data.qr;
                 estado.value = 'SCAN_QR';
                 
@@ -109,7 +109,12 @@ const obtenerQR = async () => {
 
             } else if (data.status === 'CONNECTED') {
                 estado.value = 'CONNECTED';
+            } else {
+                Swal.fire('Atención', 'No se recibió el código QR. Intenta nuevamente.', 'warning');
             }
+        } else {
+            const err = await res.json().catch(() => ({}));
+            Swal.fire('Error', err.error || 'No se pudo generar el código QR.', 'error');
         }
     } catch (e) {
         Swal.fire('Error', 'No pudimos contactar con el servidor.', 'error');

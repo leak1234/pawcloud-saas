@@ -1,10 +1,13 @@
 from flask import jsonify
 from app import db
+from app.auth_utils import ROLES_CLINICA, requerir_jwt
 from .clinica_models import Dueno, Mascota, Consulta
 from . import clinica_bp
+from .plan_limits import obtener_resumen_plan
 from datetime import datetime, timedelta
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/dashboard', methods=['GET'])
+@requerir_jwt(ROLES_CLINICA)
 def obtener_datos_dashboard(clinica_id):
     try:
         # Sincronización a zona horaria local (Bolivia UTC-4)
@@ -59,6 +62,7 @@ def obtener_datos_dashboard(clinica_id):
                 "consultas_mes": consultas_mes,
                 "citas_hoy_count": len(citas_hoy_query)
             },
+            "plan": obtener_resumen_plan(clinica_id),
             "citas_hoy": citas_formateadas,
             "ultimos_pacientes": [{
                 "id": m.id,

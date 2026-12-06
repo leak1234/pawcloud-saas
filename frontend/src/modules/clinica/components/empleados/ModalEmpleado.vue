@@ -47,6 +47,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../../core/services/api.js';
 
 const props = defineProps({ show: Boolean, modoEdicion: Boolean, empleadoData: Object });
 const emit = defineEmits(['close', 'guardado']);
@@ -75,13 +76,12 @@ const guardar = async () => {
   loading.value = true;
   try {
     const url = props.modoEdicion 
-      ? `http://localhost:5000/api/clinica/${clinicaId}/empleados/${props.empleadoData.id}`
-      : `http://localhost:5000/api/clinica/${clinicaId}/empleados`;
+      ? `/api/clinica/${clinicaId}/empleados/${props.empleadoData.id}`
+      : `/api/clinica/${clinicaId}/empleados`;
     const metodo = props.modoEdicion ? 'PUT' : 'POST';
 
-    const respuesta = await fetch(url, {
+    const respuesta = await authFetch(url, {
       method: metodo,
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form.value)
     });
 

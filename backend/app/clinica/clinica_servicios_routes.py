@@ -1,9 +1,11 @@
 from flask import request, jsonify
 from app import db
+from app.auth_utils import ROLES_ADMIN, ROLES_CLINICA, requerir_jwt
 from .clinica_models import Servicio
 from . import clinica_bp
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/servicios', methods=['GET'])
+@requerir_jwt(ROLES_CLINICA)
 def obtener_servicios(clinica_id):
     estado = request.args.get('estado', 'activos')
     if estado == 'inactivos':
@@ -13,6 +15,7 @@ def obtener_servicios(clinica_id):
     return jsonify([s.to_dict() for s in servicios]), 200
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/servicios', methods=['POST'])
+@requerir_jwt(ROLES_ADMIN)
 def crear_servicio(clinica_id):
     try:
         datos = request.get_json()
@@ -28,6 +31,7 @@ def crear_servicio(clinica_id):
         return jsonify({"error": str(e)}), 500
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/servicios/<int:servicio_id>', methods=['PUT'])
+@requerir_jwt(ROLES_ADMIN)
 def editar_servicio(clinica_id, servicio_id):
     servicio = Servicio.query.filter_by(id=servicio_id, clinica_id=clinica_id).first()
     if not servicio: return jsonify({"error": "Servicio no encontrado"}), 404
@@ -39,6 +43,7 @@ def editar_servicio(clinica_id, servicio_id):
     return jsonify({"mensaje": "Servicio actualizado"}), 200
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/servicios/<int:servicio_id>', methods=['DELETE'])
+@requerir_jwt(ROLES_ADMIN)
 def eliminar_servicio(clinica_id, servicio_id):
     servicio = Servicio.query.filter_by(id=servicio_id, clinica_id=clinica_id).first()
     if not servicio: return jsonify({"error": "Servicio no encontrado"}), 404
@@ -47,6 +52,7 @@ def eliminar_servicio(clinica_id, servicio_id):
     return jsonify({"mensaje": "Servicio enviado a la papelera"}), 200
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/servicios/<int:servicio_id>/restaurar', methods=['PATCH'])
+@requerir_jwt(ROLES_ADMIN)
 def restaurar_servicio(clinica_id, servicio_id):
     servicio = Servicio.query.filter_by(id=servicio_id, clinica_id=clinica_id).first()
     if not servicio: return jsonify({"error": "Servicio no encontrado"}), 404

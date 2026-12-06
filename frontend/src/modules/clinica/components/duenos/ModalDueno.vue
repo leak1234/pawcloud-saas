@@ -43,6 +43,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../../core/services/api.js';
 
 const props = defineProps({
   show: Boolean,
@@ -64,11 +65,11 @@ watch(() => props.show, (isOpen) => {
 
 const guardar = async () => {
   const url = props.modoEdicion 
-    ? `http://localhost:5000/api/clinica/${clinicaId}/duenos/${props.duenoData.id}` 
-    : `http://localhost:5000/api/clinica/${clinicaId}/duenos`;
+    ? `/api/clinica/${clinicaId}/duenos/${props.duenoData.id}` 
+    : `/api/clinica/${clinicaId}/duenos`;
   const m = props.modoEdicion ? 'PUT' : 'POST';
 
-  const r = await fetch(url, { method: m, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form.value) });
+  const r = await authFetch(url, { method: m, body: JSON.stringify(form.value) });
   if (r.ok) {
     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Cliente guardado', showConfirmButton: false, timer: 2000 });
     emit('guardado');

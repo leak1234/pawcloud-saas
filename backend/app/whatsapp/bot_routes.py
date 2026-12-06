@@ -1,7 +1,9 @@
 import os
+import time
 import requests
 from flask import request, jsonify
 from app import db 
+from app.auth_utils import ROLES_ADMIN, ROLES_CLINICA, requerir_jwt
 from app.clinica.clinica_models import Dueno, Mascota, Consulta
 from app.saas_admin.models import Clinica
 from app.clinica.pdf_generator import generar_historial_pdf
@@ -12,39 +14,52 @@ EVOLUTION_API_KEY = os.environ.get("EVOLUTION_API_KEY", "PawCloudGlobalKey123")
 HEADERS = {"apikey": EVOLUTION_API_KEY, "Content-Type": "application/json"}
 
 @whatsapp_bp.route('/api/whatsapp/instancia/<int:clinica_id>/conectar', methods=['POST'])
+@requerir_jwt(ROLES_ADMIN)
 def conectar_instancia(clinica_id):
     clinica = Clinica.query.get_or_404(clinica_id)
     instance_name = f"clinica_{clinica_id}"
     
     try:
         # 1. Borramos cualquier sesión anterior para asegurar que salga el QR
-        requests.delete(f"{EVOLUTION_API_URL}/instance/delete/{instance_name}", headers=HEADERS)
+        requests.delete(f"{EVOLUTION_API_URL}/instance/delete/{instance_name}", headers=HEADERS, timeout=10)
         
         # 2. Creamos una nueva
-        requests.post(f"{EVOLUTION_API_URL}/instance/create", json={
+        res_create = requests.post(f"{EVOLUTION_API_URL}/instance/create", json={
             "instanceName": instance_name, "token": f"tkn_{instance_name}", "qrcode": True
         }, headers=HEADERS, timeout=15)
+        create_data = res_create.json() if res_create.content else {}
 
         # 3. Configuramos el Webhook de pasada
         requests.post(f"{EVOLUTION_API_URL}/webhook/set/{instance_name}", json={
             "url": "http://pawcloud_backend:5000/api/whatsapp/webhook",
             "webhook_by_events": False,
             "events": ["MESSAGES_UPSERT"]
-        }, headers=HEADERS)
+        }, headers=HEADERS, timeout=10)
 
-        # 4. Solicitamos la conexión (esto devuelve el QR)
-        res = requests.get(f"{EVOLUTION_API_URL}/instance/connect/{instance_name}", headers=HEADERS)
-        data = res.json()
+        # 4. Buscamos el QR en la respuesta de creación o mediante reintentos en /connect
+        qr_code = (create_data.get("qrcode") or {}).get("base64") or create_data.get("base64", "")
+        if not qr_code:
+            for _ in range(5):
+                res = requests.get(f"{EVOLUTION_API_URL}/instance/connect/{instance_name}", headers=HEADERS, timeout=10)
+                data = res.json() if res.content else {}
 
-        if data.get("status") == "CONNECTED":
-            clinica.whatsapp_conectado = True
-            clinica.whatsapp_instancia = instance_name
-            db.session.commit()
-            return jsonify({"status": "CONNECTED"}), 200
+                if data.get("status") == "CONNECTED" or (data.get("instance") or {}).get("state") == "open":
+                    clinica.whatsapp_conectado = True
+                    clinica.whatsapp_instancia = instance_name
+                    db.session.commit()
+                    return jsonify({"status": "CONNECTED"}), 200
 
-        # ARREGLO IMAGEN ROTA: Asegurarnos de que el Base64 tenga el formato correcto para Vue
-        qr_code = data.get("base64", "")
-        if qr_code and not qr_code.startswith("data:image"):
+                qr_code = data.get("base64") or (data.get("qrcode") or {}).get("base64", "")
+                if qr_code:
+                    break
+                time.sleep(1)
+
+        if not qr_code:
+            return jsonify({
+                "error": "Evolution API no pudo generar el código QR (revisa la conexión con WhatsApp Web)."
+            }), 502
+
+        if not qr_code.startswith("data:image"):
             qr_code = f"data:image/png;base64,{qr_code}"
 
         return jsonify({"status": "SCAN_QR", "qr": qr_code}), 200
@@ -53,6 +68,7 @@ def conectar_instancia(clinica_id):
         return jsonify({"error": str(e)}), 500
 
 @whatsapp_bp.route('/api/whatsapp/instancia/<int:clinica_id>/enviar-manual', methods=['POST'])
+@requerir_jwt(ROLES_CLINICA)
 def enviar_manual(clinica_id):
     clinica = Clinica.query.get_or_404(clinica_id)
     if not clinica.whatsapp_conectado:
@@ -160,6 +176,7 @@ def enviar_pdf_api(instancia, chat_id, url, filename, caption):
     }, headers=HEADERS)
 
 @whatsapp_bp.route('/api/whatsapp/instancia/<int:clinica_id>/logout', methods=['POST'])
+@requerir_jwt(ROLES_ADMIN)
 def logout_whatsapp(clinica_id):
     clinica = Clinica.query.get_or_404(clinica_id)
     
@@ -180,6 +197,7 @@ def logout_whatsapp(clinica_id):
 
     return jsonify({"mensaje": "Sesión cerrada correctamente"}), 200
 @whatsapp_bp.route('/api/whatsapp/instancia/<int:clinica_id>/estado', methods=['GET'])
+@requerir_jwt(ROLES_ADMIN)
 def estado_instancia(clinica_id):
     clinica = Clinica.query.get_or_404(clinica_id)
     instance_name = clinica.whatsapp_instancia or f"clinica_{clinica_id}"

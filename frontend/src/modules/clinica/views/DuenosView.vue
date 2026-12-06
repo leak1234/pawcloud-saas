@@ -15,7 +15,7 @@
             </div>
           </div>
           <div class="col-md-4 d-flex justify-content-md-end align-items-center">
-            <div class="form-check form-switch mb-0">
+            <div v-if="puedeGestionarBajas" class="form-check form-switch mb-0">
               <input class="form-check-input" type="checkbox" role="switch" id="swAct" v-model="verInactivos" @change="cargarDuenos">
               <label class="form-check-label fw-bold text-secondary ms-2" for="swAct" style="cursor: pointer;">
                 {{ verInactivos ? '🔴 Suspendidos' : '🟢 Activos' }}
@@ -70,9 +70,9 @@
               <td class="text-center">
                 <template v-if="!verInactivos">
                   <button class="btn btn-warning btn-sm text-dark fw-bold shadow-sm mx-1" @click="abrirEditarDueno(d)">✏️ Editar</button>
-                  <button class="btn btn-danger btn-sm text-white fw-bold shadow-sm mx-1" @click="suspender(d)">Suspender</button>
+                  <button v-if="puedeGestionarBajas" class="btn btn-danger btn-sm text-white fw-bold shadow-sm mx-1" @click="suspender(d)">Suspender</button>
                 </template>
-                <template v-else><button class="btn btn-success btn-sm fw-bold shadow-sm" @click="restaurar(d)">♻️ Restaurar</button></template>
+                <template v-else><button v-if="puedeGestionarBajas" class="btn btn-success btn-sm fw-bold shadow-sm" @click="restaurar(d)">♻️ Restaurar</button></template>
               </td>
             </tr>
           </tbody>
@@ -89,6 +89,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../core/services/api.js';
 import ModalDueno from '../components/duenos/ModalDueno.vue';
 import ModalNuevaMascota from '../components/duenos/ModalNuevaMascota.vue';
 import ModalExpediente from '../components/duenos/ModalExpediente.vue';
@@ -102,6 +103,7 @@ const filtro = ref('');
 const verInactivos = ref(false);
 const pagina = ref(1);
 const clinicaId = sessionStorage.getItem('clinica_id');
+const puedeGestionarBajas = ['admin', 'recepcionista'].includes(sessionStorage.getItem('rol'));
 
 // 2. INICIALIZAR EL MOTOR DE ENVÍO
 const { enviando, enviarMensaje } = useWhatsapp();
@@ -122,11 +124,11 @@ const contactarDueno = (dueno) => {
 };
 
 const cargarDuenos = async () => {
-  const r = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/duenos?estado=${verInactivos.value ? 'inactivos' : 'activos'}`);
+  const r = await authFetch(`/api/clinica/${clinicaId}/duenos?estado=${verInactivos.value ? 'inactivos' : 'activos'}`);
   if (r.ok) duenos.value = await r.json();
 };
 const cargarServicios = async () => {
-  const r = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/servicios`);
+  const r = await authFetch(`/api/clinica/${clinicaId}/servicios`);
   if (r.ok) servicios.value = await r.json();
 };
 
@@ -141,13 +143,13 @@ const abrirExpediente = (m, d) => mExp.value = { show: true, mascota: m, dueno: 
 
 const suspender = async (d) => {
   if ((await Swal.fire({ title: '¿Suspender?', html: `Archivar a <b>${d.nombre_completo}</b>`, icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545' })).isConfirmed) {
-    await fetch(`http://localhost:5000/api/clinica/${clinicaId}/duenos/${d.id}`, { method: 'DELETE' });
+    await authFetch(`/api/clinica/${clinicaId}/duenos/${d.id}`, { method: 'DELETE' });
     cargarDuenos();
   }
 };
 const restaurar = async (d) => {
   if ((await Swal.fire({ title: '¿Restaurar?', html: `Reactivar a <b>${d.nombre_completo}</b>`, icon: 'question', showCancelButton: true, confirmButtonColor: '#198754' })).isConfirmed) {
-    await fetch(`http://localhost:5000/api/clinica/${clinicaId}/duenos/${d.id}/restaurar`, { method: 'PATCH' });
+    await authFetch(`/api/clinica/${clinicaId}/duenos/${d.id}/restaurar`, { method: 'PATCH' });
     cargarDuenos();
   }
 };

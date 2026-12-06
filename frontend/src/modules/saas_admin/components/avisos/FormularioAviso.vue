@@ -42,6 +42,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../../core/services/api.js';
 
 const props = defineProps({
   avisoEditando: Object // Si es null, estamos creando. Si tiene datos, estamos editando.
@@ -70,14 +71,13 @@ const guardar = async () => {
   loading.value = true;
   const modoEdicion = !!props.avisoEditando;
   const url = modoEdicion 
-    ? `http://localhost:5000/api/admin/avisos/${props.avisoEditando.id}` 
-    : 'http://localhost:5000/api/admin/avisos';
+    ? `/api/admin/avisos/${props.avisoEditando.id}` 
+    : '/api/admin/avisos';
   const metodo = modoEdicion ? 'PUT' : 'POST';
 
   try {
-    const respuesta = await fetch(url, {
+    const respuesta = await authFetch(url, {
       method: metodo,
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form.value)
     });
     

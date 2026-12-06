@@ -4,12 +4,17 @@
     <div class="d-flex justify-content-between align-items-start mb-4">
       <div>
         <div class="d-flex align-items-center gap-3">
-          <h1 class="text-dark fw-bold fs-3 mb-1">👋 Bienvenido, Dr(a). {{ nombreUsuario }}</h1>
+          <h1 class="text-dark fw-bold fs-3 mb-1">{{ saludoRol }}</h1>
           <button class="btn btn-sm btn-outline-secondary rounded-pill shadow-sm" @click="cargarDashboard" title="Actualizar datos ahora">
             🔄
           </button>
         </div>
-        <p class="text-muted small mb-0">Estatus clínico actual del establecimiento médico veterinario.</p>
+        <p class="text-muted small mb-0">
+          {{ subtituloRol }}
+          <span v-if="stats.plan" class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle ms-2">
+            Plan {{ stats.plan.nombre }} · Usuarios {{ stats.plan.usuarios_activos }}/{{ stats.plan.limite_usuarios }} · Pacientes {{ stats.plan.pacientes_activos }}/{{ stats.plan.limite_pacientes }}
+          </span>
+        </p>
       </div>
 
       <div class="dropdown">
@@ -155,12 +160,27 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { authFetch } from '../../../core/services/api.js';
 import { useWhatsapp } from '../composables/useWhatsapp';
 
 const stats = ref({});
 const avisos = ref([]);
 const clinicaId = sessionStorage.getItem('clinica_id');
+const rolActual = sessionStorage.getItem('rol') || 'admin';
 const nombreUsuario = sessionStorage.getItem('nombre_completo') || 'Profesional';
+
+const saludoRol = computed(() => {
+  if (rolActual === 'peluquero') return `✂️ Bienvenido(a), ${nombreUsuario}`;
+  if (rolActual === 'cajero' || rolActual === 'recepcionista') return `👋 Bienvenido(a), ${nombreUsuario}`;
+  return `👋 Bienvenido, Dr(a). ${nombreUsuario}`;
+});
+
+const subtituloRol = computed(() => {
+  if (rolActual === 'peluquero') return 'Agenda del día y seguimiento de pacientes en estética animal.';
+  if (rolActual === 'cajero') return 'Control operativo de turnos y cobros de la clínica.';
+  if (rolActual === 'recepcionista') return 'Gestión de turnos, clientes y recepción del establecimiento.';
+  return 'Estatus clínico actual del establecimiento médico veterinario.';
+});
 
 const { enviando, enviarMensaje } = useWhatsapp();
 
@@ -175,7 +195,7 @@ const kpiCards = computed(() => [
 
 const cargarDashboard = async () => {
   try {
-    const res = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/dashboard`);
+    const res = await authFetch(`/api/clinica/${clinicaId}/dashboard`);
     if (res.ok) stats.value = await res.json();
   } catch (error) {
     console.error("Error al cargar dashboard", error);
@@ -184,7 +204,7 @@ const cargarDashboard = async () => {
 
 const cargarAvisos = async () => {
   try {
-    const res = await fetch(`http://localhost:5000/api/clinicas/avisos-activos`);
+    const res = await authFetch(`/api/clinicas/avisos-activos`);
     if (res.ok) {
       avisos.value = await res.json();
     }

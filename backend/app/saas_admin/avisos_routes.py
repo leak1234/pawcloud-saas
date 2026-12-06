@@ -1,11 +1,13 @@
 from flask import request, jsonify
 from datetime import datetime
 from app import db
+from app.auth_utils import ROLES_CLINICA, ROLES_SUPERADMIN, requerir_jwt
 from . import saas_admin_bp
 from .models import Aviso, RegistroAuditoria
 
 # 1. OBTENER TODOS LOS AVISOS
 @saas_admin_bp.route('/api/admin/avisos', methods=['GET'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def obtener_avisos():
     avisos = Aviso.query.order_by(Aviso.fecha_creacion.desc()).all()
     resultado = [{
@@ -20,6 +22,7 @@ def obtener_avisos():
 
 # 2. CREAR UN NUEVO AVISO
 @saas_admin_bp.route('/api/admin/avisos', methods=['POST'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def crear_aviso():
     datos = request.get_json()
     try:
@@ -46,6 +49,7 @@ def crear_aviso():
 
 # 3. CAMBIAR ESTADO (ACTIVAR/DESACTIVAR) AVISO
 @saas_admin_bp.route('/api/admin/avisos/<int:id>/estado', methods=['PUT'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def cambiar_estado_aviso(id):
     try:
         aviso = Aviso.query.get(id)
@@ -64,6 +68,7 @@ def cambiar_estado_aviso(id):
     
 # 4. EDITAR AVISO
 @saas_admin_bp.route('/api/admin/avisos/<int:id>', methods=['PUT'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def editar_aviso(id):
     datos = request.get_json()
     try:
@@ -92,6 +97,7 @@ def editar_aviso(id):
 
 # 5. ELIMINAR AVISO DEFINITIVAMENTE
 @saas_admin_bp.route('/api/admin/avisos/<int:id>', methods=['DELETE'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def eliminar_aviso(id):
     try:
         aviso = Aviso.query.get(id)
@@ -114,8 +120,9 @@ def eliminar_aviso(id):
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
     
-# 6. ENPOINT PÚBLICO/PARA CLÍNICAS: OBTENER SOLO AVISOS ACTIVOS
+# 6. ENPOINT PARA CLÍNICAS: OBTENER SOLO AVISOS ACTIVOS
 @saas_admin_bp.route('/api/clinicas/avisos-activos', methods=['GET'])
+@requerir_jwt(ROLES_CLINICA)
 def obtener_avisos_activos():
     # Filtramos estrictamente por activo=True
     avisos = Aviso.query.filter_by(activo=True).order_by(Aviso.fecha_creacion.desc()).all()

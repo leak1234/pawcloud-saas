@@ -71,7 +71,7 @@ const modal = ref({ show: false, editandoId: null, data: null });
 
 const cargarPlanes = async () => {
   try {
-    const res = await axios.get('http://localhost:5000/api/admin/planes');
+    const res = await axios.get('/api/admin/planes');
     planes.value = res.data;
   } catch (error) {
     console.error("Error al cargar planes:", error);
@@ -118,7 +118,7 @@ const alternarEstado = async (plan) => {
 
   if (resultado.isConfirmed) {
     try {
-      const res = await axios.post(`http://localhost:5000/api/admin/planes/${plan.id}/cambiar-estado`);
+      const res = await axios.post(`/api/admin/planes/${plan.id}/cambiar-estado`);
       plan.activo = res.data.nuevo_estado;
       
       Swal.fire({

@@ -22,7 +22,7 @@
                 <div class="col-md-4"><label class="form-label small fw-bold text-secondary mb-1">Nacimiento</label><input type="date" class="form-control" v-model="form.fecha_nacimiento" /></div>
                 <div class="col-md-3"><label class="form-label small fw-bold text-secondary mb-1">Género *</label><select class="form-select" v-model="form.genero"><option value="Macho">Macho</option><option value="Hembra">Hembra</option></select></div>
                 <div class="col-md-2"><label class="form-label small fw-bold text-secondary mb-1">Peso(Kg)</label><input type="number" step="0.01" min="0" @keydown="bloquearTeclasNumericas" @input="limitarLongitud($event, 6)" class="form-control" v-model="form.peso" placeholder="0" /></div>
-                <div class="col-md-3 pt-3"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="estNewComp" v-model="form.esterilizado"><label class="form-check-label fw-bold small" for="estNewComp">✂️ Castrado</label></div></div>
+                <div class="col-md-3 pt-3"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="estNewComp" v-model="form.esterilizado"><label class="form-check-label fw-bold small" for="estNewComp">✂️ {{ form.genero === 'Hembra' ? 'Esterilizada' : 'Castrado' }}</label></div></div>
               </div>
 
               <h6 class="fw-bold text-danger mb-2 border-bottom pb-1 small">3. Alertas Clínicas</h6>
@@ -43,6 +43,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../../core/services/api.js';
 
 const props = defineProps({ show: Boolean, dueno: Object });
 const emit = defineEmits(['close', 'guardado']);
@@ -58,12 +59,15 @@ const bloquearTeclasNumericas = (e) => { if (['e', 'E', '-', '+'].includes(e.key
 const limitarLongitud = (e, max) => { if (e.target.value.length > max) e.target.value = e.target.value.slice(0, max); };
 
 const guardar = async () => {
-  const r = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/duenos/${props.dueno.id}/mascotas`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form.value)
+  const r = await authFetch(`/api/clinica/${clinicaId}/duenos/${props.dueno.id}/mascotas`, {
+    method: 'POST', body: JSON.stringify(form.value)
   });
   if (r.ok) {
     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Paciente vinculado', showConfirmButton: false, timer: 2000 });
     emit('guardado');
+  } else {
+    const err = await r.json().catch(() => ({}));
+    Swal.fire('Límite o Error', err.error || 'No se pudo registrar el paciente.', 'warning');
   }
 };
 </script>

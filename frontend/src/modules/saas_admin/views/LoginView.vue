@@ -131,12 +131,21 @@ const iniciarSesion = async () => {
   sesionCaducada.value = false; 
 
   try {
-    const res = await axios.post('http://localhost:5000/api/admin/login', credenciales.value);
+    const res = await axios.post('/api/admin/login', credenciales.value);
     const datosUsuario = res.data;
 
     sessionStorage.setItem('rol', datosUsuario.rol);
     sessionStorage.setItem('nombre_clinica', datosUsuario.nombre_clinica || 'PawCloud Vet');
-    
+
+    if (datosUsuario.token) {
+      sessionStorage.setItem('token', datosUsuario.token);
+    }
+    if (datosUsuario.usuario_id) {
+      sessionStorage.setItem('usuario_id', datosUsuario.usuario_id);
+    }
+    if (datosUsuario.usuario) {
+      sessionStorage.setItem('nombre_completo', datosUsuario.usuario);
+    }
     if (datosUsuario.clinica_id) {
       sessionStorage.setItem('clinica_id', datosUsuario.clinica_id);
     }

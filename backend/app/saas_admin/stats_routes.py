@@ -1,9 +1,11 @@
 from flask import jsonify
 from datetime import datetime
+from app.auth_utils import ROLES_SUPERADMIN, requerir_jwt
 from . import saas_admin_bp
 from .models import Clinica, Usuario, Plan
 
 @saas_admin_bp.route('/api/admin/estadisticas', methods=['GET'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def obtener_estadisticas_saas():
     try:
         todas_clinicas = Clinica.query.all()

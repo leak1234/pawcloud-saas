@@ -8,7 +8,7 @@
             <div class="d-flex align-items-center gap-2">
               <h3 class="fw-bold mb-0 text-info">🩺 {{ mascota?.nombre }}</h3>
               <span class="badge bg-light text-dark fs-6">{{ mascota?.edad_calculada || 'Edad Pendiente' }}</span>
-              <span v-if="mascota?.esterilizado" class="badge bg-success fs-6">✂️ Esterilizado</span>
+              <span v-if="mascota?.esterilizado" class="badge bg-success fs-6">✂️ {{ mascota?.genero === 'Hembra' ? 'Esterilizada' : 'Castrado' }}</span>
               <span v-if="mascota?.temperamento !== 'Dócil'" class="badge bg-danger fs-6">⚠️ {{ mascota?.temperamento }}</span>
             </div>
             <small class="text-secondary fw-semibold mt-1 d-block">Propietario: {{ dueno?.nombre_completo }} | 📞 {{ dueno?.telefono }}</small>
@@ -50,7 +50,7 @@
                     <label class="form-label small fw-bold text-secondary mb-1">Servicio *</label>
                     <div class="input-group">
                       <select class="form-select" v-model="formC.servicio_id" required><option v-for="s in serviciosLista" :key="s.id" :value="s.id">{{ s.nombre }}</option></select>
-                      <button class="btn btn-primary" type="button" @click="crearSrv">+</button>
+                      <button v-if="esAdmin" class="btn btn-primary" type="button" @click="crearSrv">+</button>
                     </div>
                   </div>
                   <div class="col-md-6"><label class="form-label small fw-bold text-secondary mb-1">Motivo / Síntoma *</label><input type="text" class="form-control" v-model="formC.motivo" required maxlength="255" /></div>
@@ -70,6 +70,32 @@
                 </div>
                 <div class="mb-3" v-if="formC.estado === 'completada'"><label class="form-label small fw-bold text-secondary mb-1">Diagnóstico</label><input type="text" class="form-control mb-2" v-model="formC.diagnostico" maxlength="500" /><textarea class="form-control" rows="2" v-model="formC.sintomas" placeholder="Anamnesis"></textarea></div>
                 <div class="mb-4" v-if="formC.estado === 'completada'"><label class="form-label small fw-bold text-success mb-1">Receta 💊</label><textarea class="form-control border-success" rows="3" v-model="formC.tratamiento_receta"></textarea></div>
+
+                <div class="mb-4 p-3 bg-light rounded border" v-if="formC.estado === 'completada'">
+                  <label class="form-label small fw-bold text-primary mb-2">📦 Insumos / Vacunas consumidos del Inventario (Opcional)</label>
+                  <div class="row g-2 align-items-center mb-2">
+                    <div class="col-md-7">
+                      <select class="form-select form-select-sm" v-model="insumoTemp.producto_id">
+                        <option :value="null">Seleccione insumo o vacuna...</option>
+                        <option v-for="p in insumosInventario" :key="p.id" :value="p.id">
+                          {{ p.nombre }} (Disp: {{ p.stock_actual }} {{ p.unidad_medida }})
+                        </option>
+                      </select>
+                    </div>
+                    <div class="col-md-2">
+                      <input type="number" min="1" class="form-control form-control-sm" v-model.number="insumoTemp.cantidad" />
+                    </div>
+                    <div class="col-md-3">
+                      <button type="button" class="btn btn-sm btn-outline-primary w-100 fw-bold" @click="agregarInsumo">+ Descontar</button>
+                    </div>
+                  </div>
+                  <div v-if="insumosUsados.length > 0" class="d-flex flex-wrap gap-2">
+                    <span v-for="(ins, idx) in insumosUsados" :key="idx" class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle py-2 px-3">
+                      {{ ins.nombre }} × {{ ins.cantidad }}
+                      <button type="button" class="btn-close ms-2" style="font-size: 0.6rem;" @click="insumosUsados.splice(idx, 1)"></button>
+                    </span>
+                  </div>
+                </div>
                 <div class="d-flex justify-content-end border-top pt-3"><button type="submit" class="btn btn-primary fw-bold px-5 rounded-pill" :disabled="loading">Guardar Expediente</button></div>
               </form>
             </div>
@@ -91,7 +117,7 @@
                   <div class="col-md-3"><label class="form-label small fw-bold text-secondary mb-1">Nacimiento</label><input type="date" class="form-control border-info" v-model="formE.fecha_nacimiento" /></div>
                   <div class="col-md-3"><label class="form-label small fw-bold text-secondary mb-1">Género *</label><select class="form-select" v-model="formE.genero" required><option value="Macho">Macho</option><option value="Hembra">Hembra</option></select></div>
                   <div class="col-md-3"><label class="form-label small fw-bold text-secondary mb-1">Peso (Kg)</label><input type="number" step="0.01" min="0" @keydown="bloquearTeclasNumericas" @input="limitarLongitud($event,6)" class="form-control" v-model="formE.peso" /></div>
-                  <div class="col-md-3 pt-3"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="estEditC" v-model="formE.esterilizado"><label class="form-check-label fw-bold small" for="estEditC">✂️ Castrado</label></div></div>
+                  <div class="col-md-3 pt-3"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="estEditC" v-model="formE.esterilizado"><label class="form-check-label fw-bold small" for="estEditC">✂️ {{ formE.genero === 'Hembra' ? 'Esterilizada' : 'Castrado' }}</label></div></div>
                 </div>
 
                 <h6 class="fw-bold text-danger mb-3 border-bottom pb-2">⚠️ 3. Alertas</h6>
@@ -113,16 +139,21 @@
 <script setup>
 import { ref, watch } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../../core/services/api.js';
 
 const props = defineProps({ show: Boolean, mascota: Object, dueno: Object, serviciosLista: Array });
 const emit = defineEmits(['close', 'actualizado', 'recargar-servicios']);
 
 const clinicaId = sessionStorage.getItem('clinica_id');
-const veteId = sessionStorage.getItem('usuario_id') || 1;
+const esAdmin = sessionStorage.getItem('rol') === 'admin';
+const veteId = sessionStorage.getItem('usuario_id') || null;
 
 const tab = ref('historial');
 const loading = ref(false);
 const consultas = ref([]);
+const insumosInventario = ref([]);
+const insumosUsados = ref([]);
+const insumoTemp = ref({ producto_id: null, cantidad: 1 });
 
 const minFechaHoraActual = ref('');
 
@@ -145,7 +176,9 @@ watch(() => props.show, async (isOpen) => {
       fecha_nacimiento: props.mascota.fecha_nacimiento || '', genero: props.mascota.genero, esterilizado: props.mascota.esterilizado || false, 
       peso: props.mascota.peso || '', temperamento: props.mascota.temperamento || 'Dócil', alergias_conocidas: props.mascota.alergias_conocidas || '', patologias_cronicas: props.mascota.patologias_cronicas || '' 
     };
-    await cargarTimeline();
+    insumosUsados.value = [];
+    insumoTemp.value = { producto_id: null, cantidad: 1 };
+    await Promise.all([cargarTimeline(), cargarInsumosInventario()]);
   }
 });
 
@@ -157,8 +190,28 @@ const bloquearTeclasNumericas = (e) => { if (['e', 'E', '-', '+'].includes(e.key
 const limitarLongitud = (e, max) => { if (e.target.value.length > max) e.target.value = e.target.value.slice(0, max); };
 
 const cargarTimeline = async () => {
-  const r = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/mascotas/${props.mascota.id}/consultas`);
+  const r = await authFetch(`/api/clinica/${clinicaId}/mascotas/${props.mascota.id}/consultas`);
   if (r.ok) consultas.value = await r.json();
+};
+
+const cargarInsumosInventario = async () => {
+  const r = await authFetch(`/api/clinica/${clinicaId}/inventario`);
+  if (r.ok) {
+    const data = await r.json();
+    insumosInventario.value = (data.productos || []).filter((p) => p.stock_actual > 0);
+  }
+};
+
+const agregarInsumo = () => {
+  const prod = insumosInventario.value.find((p) => p.id === insumoTemp.value.producto_id);
+  const cant = Number(insumoTemp.value.cantidad || 0);
+  if (!prod || cant <= 0) return;
+  if (cant > prod.stock_actual) {
+    Swal.fire('Stock insuficiente', `Disponible de ${prod.nombre}: ${prod.stock_actual}`, 'warning');
+    return;
+  }
+  insumosUsados.value.push({ producto_id: prod.id, nombre: prod.nombre, cantidad: cant });
+  insumoTemp.value = { producto_id: null, cantidad: 1 };
 };
 
 const crearSrv = async () => {
@@ -167,7 +220,7 @@ const crearSrv = async () => {
     showCancelButton: true, preConfirm: () => ({ nombre: document.getElementById('s1').value, precio_base: parseFloat(document.getElementById('s2').value) || 0 })
   });
   if (val?.nombre) {
-    await fetch(`http://localhost:5000/api/clinica/${clinicaId}/servicios`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(val) });
+    await authFetch(`/api/clinica/${clinicaId}/servicios`, { method: 'POST', body: JSON.stringify(val) });
     emit('recargar-servicios');
   }
 };
@@ -198,34 +251,31 @@ const guardarConsulta = async () => {
   }
 
   loading.value = true;
-  const r = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/mascotas/${props.mascota.id}/consultas`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...formC.value, veterinario_id: veteId })
+  const r = await authFetch(`/api/clinica/${clinicaId}/mascotas/${props.mascota.id}/consultas`, {
+    method: 'POST',
+    body: JSON.stringify({
+      ...formC.value,
+      veterinario_id: veteId,
+      insumos_usados: insumosUsados.value.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad })),
+    }),
   });
   if (r.ok) {
     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Guardado', showConfirmButton: false, timer: 1500 });
-    await cargarTimeline();
+    insumosUsados.value = [];
+    await Promise.all([cargarTimeline(), cargarInsumosInventario()]);
     tab.value = 'historial';
     emit('actualizado');
-
-    if (r.ok) {
-      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Guardado', showConfirmButton: false, timer: 1500 });
-      await cargarTimeline();
-      tab.value = 'historial';
-      emit('actualizado');
-      
-      // 🔥 LA MAGIA: Damos un "grito global" a toda la aplicación
-      window.dispatchEvent(new Event('clinica-actualizada'));
-      
-    } else {
-      Swal.fire('Error', 'No se pudo guardar la consulta.', 'error');
-    }
+    window.dispatchEvent(new Event('clinica-actualizada'));
+  } else {
+    const err = await r.json().catch(() => ({}));
+    Swal.fire('Error', err.error || 'No se pudo guardar la consulta.', 'error');
   }
   loading.value = false;
 };
 
 const guardarBio = async () => {
-  const r = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/mascotas/${props.mascota.id}`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formE.value)
+  const r = await authFetch(`/api/clinica/${clinicaId}/mascotas/${props.mascota.id}`, {
+    method: 'PUT', body: JSON.stringify(formE.value)
   });
   if (r.ok) {
     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Ficha médica actualizada', showConfirmButton: false, timer: 1500 });

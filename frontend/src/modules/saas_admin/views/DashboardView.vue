@@ -213,7 +213,7 @@ const opcionesGraficoLinea = ref({
 // ---------------- CARGA DE DATOS ----------------
 const cargarEstadisticas = async () => {
   try {
-    const response = await axios.get('http://localhost:5000/api/admin/estadisticas');
+    const response = await axios.get('/api/admin/estadisticas');
     estadisticas.value = response.data;
   } catch (error) {
     console.error("Error al cargar las estadísticas del dashboard:", error);

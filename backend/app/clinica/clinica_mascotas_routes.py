@@ -1,14 +1,21 @@
 from flask import request, jsonify
 from app import db
+from app.auth_utils import ROLES_CLINICA, requerir_jwt
 from .clinica_models import Dueno, Mascota
 from . import clinica_bp
+from .plan_limits import verificar_limite_pacientes
 from datetime import datetime
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/duenos/<int:dueno_id>/mascotas', methods=['POST'])
+@requerir_jwt(ROLES_CLINICA)
 def agregar_mascota_extra(clinica_id, dueno_id):
     try:
         dueno = Dueno.query.filter_by(id=dueno_id, clinica_id=clinica_id).first()
         if not dueno: return jsonify({"error": "Cliente no localizado"}), 404
+
+        permitido, error_limite = verificar_limite_pacientes(clinica_id)
+        if not permitido:
+            return jsonify({"error": error_limite}), 403
         
         datos = request.get_json()
         f_nac = None
@@ -33,6 +40,7 @@ def agregar_mascota_extra(clinica_id, dueno_id):
         return jsonify({"error": str(e)}), 500
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/mascotas/<int:mascota_id>', methods=['PUT'])
+@requerir_jwt(ROLES_CLINICA)
 def editar_mascota_perfil(clinica_id, mascota_id):
     try:
         mascota = Mascota.query.join(Dueno).filter(Mascota.id == mascota_id, Dueno.clinica_id == clinica_id).first()

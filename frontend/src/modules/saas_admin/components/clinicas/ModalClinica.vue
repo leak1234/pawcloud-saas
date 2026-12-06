@@ -118,9 +118,9 @@ const guardar = async () => {
     const payload = { ...form.value, rol: 'admin' };
 
     if (props.editandoId) {
-      await axios.put(`http://localhost:5000/api/admin/clinicas/${props.editandoId}`, payload);
+      await axios.put(`/api/admin/clinicas/${props.editandoId}`, payload);
     } else {
-      await axios.post('http://localhost:5000/api/admin/registrar', payload);
+      await axios.post('/api/admin/registrar', payload);
     }
 
     Swal.fire({

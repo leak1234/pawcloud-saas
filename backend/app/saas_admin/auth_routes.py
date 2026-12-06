@@ -4,6 +4,7 @@ from functools import wraps
 from datetime import datetime 
 from . import saas_admin_bp
 from .models import Usuario, Clinica
+from app.auth_utils import generar_token_jwt
 
 # Decorador de seguridad
 def requerir_usuario_activo(f):
@@ -36,8 +37,12 @@ def login():
                 
                 nombre_clinica = clinica.nombre_negocio
             
+        token = generar_token_jwt(usuario)
+
         return jsonify({
             "mensaje": "Login exitoso",
+            "token": token,
+            "usuario_id": usuario.id,
             "usuario": usuario.nombre_completo,
             "clinica_id": usuario.clinica_id,
             "rol": usuario.rol,

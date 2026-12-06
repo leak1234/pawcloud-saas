@@ -52,6 +52,11 @@
           <span class="ms-2" v-if="!sidebarContraido">Inventario y Farmacia</span>
         </router-link>
 
+        <router-link v-if="['admin', 'cajero', 'recepcionista'].includes(rolActivo)" to="/clinica/facturacion" class="nav-link text-light rounded d-flex align-items-center item-menu" active-class="activo" @click="cerrarMenuMovil">
+          <span class="fs-5 text-center" style="width: 30px;">💰</span>
+          <span class="ms-2" v-if="!sidebarContraido">Facturación y Caja</span>
+        </router-link>
+
         <router-link v-if="rolActivo === 'admin'" to="/clinica/whatsapp" class="nav-link text-light rounded d-flex align-items-center item-menu mt-4 border-top border-secondary pt-3" active-class="activo" @click="cerrarMenuMovil">
           <span class="fs-5 text-center" style="width: 30px;">📲</span>
           <span class="ms-2 fw-bold text-success" v-if="!sidebarContraido">WhatsApp API</span>

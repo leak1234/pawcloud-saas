@@ -23,19 +23,25 @@ def create_app():
     
     from .clinica import clinica_bp
     app.register_blueprint(clinica_bp)
+
+    from .inventario import inventario_bp
+    app.register_blueprint(inventario_bp)
+
+    from .facturacion import facturacion_bp
+    app.register_blueprint(facturacion_bp)
     
     # Conectamos Módulo de Automatización WhatsApp
     from .whatsapp import whatsapp_bp
     app.register_blueprint(whatsapp_bp)
     
-    # 🔥 NUEVO: Conectamos el Webhook para el Bot Interactivo
+    #  Conectamos el Webhook para el Bot Interactivo
     from .whatsapp.webhook_routes import whatsapp_webhook_bp
     app.register_blueprint(whatsapp_webhook_bp)
     
     # Inicialización del Scheduler en segundo plano
     from .whatsapp.tareas import ejecutar_cron_recordatorios
     import os
-    if os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
+    if os.environ.get('WERKZEUG_RUN_MAIN') != 'true' and not scheduler.running:
         ctx = app.app_context()
         # Se ejecuta cada hora buscando citas que cumplan el tiempo exacto de aviso
         scheduler.add_job(func=ejecutar_cron_recordatorios, args=[ctx], trigger="interval", hours=1)

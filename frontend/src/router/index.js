@@ -12,6 +12,8 @@ import ClinicaDashboardView from '../modules/clinica/views/DashboardView.vue'
 import EmpleadosView from '../modules/clinica/views/EmpleadosView.vue'
 import DuenosView from '../modules/clinica/views/DuenosView.vue'
 import ServiciosView from '../modules/clinica/views/ServiciosView.vue'
+import InventarioView from '../modules/inventario/views/InventarioView.vue'
+import FacturacionView from '../modules/facturacion/views/FacturacionView.vue'
 import ConfiguracionWhatsappView from '../modules/clinica/views/ConfiguracionWhatsappView.vue';
 
 
@@ -38,6 +40,8 @@ const router = createRouter({
         { path: 'empleados', name: 'clinica-empleados', component: EmpleadosView },
         { path: 'duenos', name: 'clinica-duenos', component: DuenosView },
         { path: 'tarifario', name: 'clinica-tarifario', component: ServiciosView },
+        { path: 'inventario', name: 'clinica-inventario', component: InventarioView },
+        { path: 'facturacion', name: 'clinica-facturacion', component: FacturacionView },
         { 
           path: 'whatsapp', 
           name: 'clinica-whatsapp', 
@@ -61,6 +65,8 @@ router.beforeEach((to, from, next) => {
       next('/clinica/dashboard');
     }
   } else if (to.path === '/clinica/empleados' && rolActivo !== 'admin') {
+    next('/clinica/dashboard');
+  } else if (to.path === '/clinica/facturacion' && !['admin', 'cajero', 'recepcionista'].includes(rolActivo)) {
     next('/clinica/dashboard');
   } else {
     next();

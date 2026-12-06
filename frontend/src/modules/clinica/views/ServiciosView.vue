@@ -2,10 +2,10 @@
   <div class="container-fluid mt-4">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
       <h1 class="text-dark fw-bold fs-3 mb-0">🏷️ Tarifario de Servicios Médicos</h1>
-      <button class="btn btn-primary fw-bold shadow-sm px-4" @click="abrirModalCrear">+ Nuevo Servicio</button>
+      <button v-if="esAdmin" class="btn btn-primary fw-bold shadow-sm px-4" @click="abrirModalCrear">+ Nuevo Servicio</button>
     </div>
 
-    <div class="card shadow-sm border-0 mb-3 bg-white rounded-3">
+    <div v-if="esAdmin" class="card shadow-sm border-0 mb-3 bg-white rounded-3">
       <div class="card-body py-2 px-4 d-flex justify-content-end align-items-center">
         <div class="form-check form-switch mb-0">
           <input class="form-check-input" type="checkbox" role="switch" id="switchSrvInactivos" v-model="viendoInactivos" @change="cargarServicios">
@@ -23,17 +23,17 @@
             <tr>
               <th class="ps-4 py-3">Nombre del Servicio</th>
               <th class="py-3">Precio Base (Bs.)</th>
-              <th class="text-center py-3">Acciones</th>
+              <th v-if="esAdmin" class="text-center py-3">Acciones</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="servicios.length === 0">
-              <td colspan="3" class="text-center py-5 text-muted">{{ viendoInactivos ? 'No hay servicios en la papelera.' : 'No hay servicios registrados.' }}</td>
+              <td :colspan="esAdmin ? 3 : 2" class="text-center py-5 text-muted">{{ viendoInactivos ? 'No hay servicios en la papelera.' : 'No hay servicios registrados.' }}</td>
             </tr>
             <tr v-for="srv in servicios" :key="srv.id" :class="{'bg-light opacity-75': viendoInactivos}">
               <td class="ps-4 fw-bold" :class="viendoInactivos ? 'text-secondary text-decoration-line-through' : 'text-dark'">{{ srv.nombre }}</td>
               <td class="text-success fw-bold">Bs. {{ srv.precio_base.toFixed(2) }}</td>
-              <td class="text-center">
+              <td v-if="esAdmin" class="text-center">
                 <template v-if="!viendoInactivos">
                   <button class="btn btn-warning btn-sm fw-bold shadow-sm mx-1 text-dark" @click="prepararEdicion(srv)">✏️ Editar</button>
                   <button class="btn btn-danger btn-sm text-white fw-bold shadow-sm mx-1" @click="eliminarServicio(srv.id, srv.nombre)">🗑️ Eliminar</button>
@@ -80,9 +80,11 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../core/services/api.js';
 
 const servicios = ref([]);
 const clinicaId = sessionStorage.getItem('clinica_id');
+const esAdmin = sessionStorage.getItem('rol') === 'admin';
 const viendoInactivos = ref(false);
 const mostrarModal = ref(false);
 const modoEdicion = ref(false);
@@ -99,7 +101,7 @@ const limitarLongitud = (e, maxLength) => {
 
 const cargarServicios = async () => {
   const est = viendoInactivos.value ? 'inactivos' : 'activos';
-  const res = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/servicios?estado=${est}`);
+  const res = await authFetch(`/api/clinica/${clinicaId}/servicios?estado=${est}`);
   if (res.ok) servicios.value = await res.json();
 };
 
@@ -115,9 +117,9 @@ const prepararEdicion = (srv) => {
 };
 
 const guardarServicio = async () => {
-  const url = modoEdicion.value ? `http://localhost:5000/api/clinica/${clinicaId}/servicios/${idSeleccionado.value}` : `http://localhost:5000/api/clinica/${clinicaId}/servicios`;
+  const url = modoEdicion.value ? `/api/clinica/${clinicaId}/servicios/${idSeleccionado.value}` : `/api/clinica/${clinicaId}/servicios`;
   const m = modoEdicion.value ? 'PUT' : 'POST';
-  const res = await fetch(url, { method: m, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formSrv.value) });
+  const res = await authFetch(url, { method: m, body: JSON.stringify(formSrv.value) });
   if (res.ok) {
     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Tarifario guardado', showConfirmButton: false, timer: 2000 });
     mostrarModal.value = false; cargarServicios();
@@ -127,7 +129,7 @@ const guardarServicio = async () => {
 const eliminarServicio = async (id, nombre) => {
   const result = await Swal.fire({ title: '¿Eliminar Servicio?', html: `¿Enviar <b>${nombre}</b> a la papelera?`, icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545', confirmButtonText: 'Eliminar', reverseButtons: true });
   if (result.isConfirmed) {
-    await fetch(`http://localhost:5000/api/clinica/${clinicaId}/servicios/${id}`, { method: 'DELETE' });
+    await authFetch(`/api/clinica/${clinicaId}/servicios/${id}`, { method: 'DELETE' });
     cargarServicios();
   }
 };
@@ -135,7 +137,7 @@ const eliminarServicio = async (id, nombre) => {
 const restaurarServicio = async (id, nombre) => {
   const result = await Swal.fire({ title: '¿Restaurar Servicio?', html: `¿Reactivar <b>${nombre}</b>?`, icon: 'question', showCancelButton: true, confirmButtonColor: '#198754', confirmButtonText: 'Restaurar', reverseButtons: true });
   if (result.isConfirmed) {
-    await fetch(`http://localhost:5000/api/clinica/${clinicaId}/servicios/${id}/restaurar`, { method: 'PATCH' });
+    await authFetch(`/api/clinica/${clinicaId}/servicios/${id}/restaurar`, { method: 'PATCH' });
     cargarServicios();
   }
 };

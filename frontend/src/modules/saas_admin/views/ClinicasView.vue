@@ -198,14 +198,14 @@ const clinicasPaginadas = computed(() => {
 
 const cargarClinicas = async () => {
   try {
-    const res = await axios.get('http://localhost:5000/api/admin/clinicas');
+    const res = await axios.get('/api/admin/clinicas');
     listaClinicas.value = res.data;
   } catch (error) { console.error(error); }
 };
 
 const cargarPlanes = async () => {
   try {
-    const res = await axios.get('http://localhost:5000/api/admin/planes');
+    const res = await axios.get('/api/admin/planes');
     // Filtramos para que el select solo muestre planes activos
     planesDisponibles.value = res.data.filter(p => p.activo);
   } catch (error) { console.error(error); }
@@ -250,7 +250,7 @@ const alternarEstado = async (clinica) => {
 
   if (resultado.isConfirmed) {
     try {
-      await axios.post(`http://localhost:5000/api/admin/clinicas/${clinica.id}/cambiar-estado`);
+      await axios.post(`/api/admin/clinicas/${clinica.id}/cambiar-estado`);
       cargarClinicas();
       Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Clínica ${clinica.activo ? 'suspendida' : 'reactivada'}`, showConfirmButton: false, timer: 2000 });
     } catch (error) {
@@ -278,7 +278,7 @@ const renovarSuscripcion = async (clinica) => {
 
   if (resultado.isConfirmed) {
     try {
-      const res = await axios.post(`http://localhost:5000/api/admin/clinicas/${clinica.id}/renovar`);
+      const res = await axios.post(`/api/admin/clinicas/${clinica.id}/renovar`);
       cargarClinicas();
       Swal.fire({ title: '¡Suscripción Renovada!', html: `${res.data.mensaje}<br><br>Nueva fecha: <b>${res.data.nueva_fecha}</b>`, icon: 'success', buttonsStyling: false, customClass: { confirmButton: 'btn btn-primary px-4 shadow-sm' } });
     } catch (error) {

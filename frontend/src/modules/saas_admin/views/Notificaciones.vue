@@ -66,6 +66,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../core/services/api.js';
 import FormularioAviso from '../components/avisos/FormularioAviso.vue'; // <-- IMPORTACIÓN DEL HIJO
 
 const avisos = ref([]);
@@ -73,8 +74,8 @@ const avisoSeleccionado = ref(null); // Estado centralizado que se envía al hij
 
 const cargarAvisos = async () => {
   try {
-    const respuesta = await fetch('http://localhost:5000/api/admin/avisos');
-    avisos.value = await respuesta.json();
+    const respuesta = await authFetch('/api/admin/avisos');
+    if (respuesta.ok) avisos.value = await respuesta.json();
   } catch (error) { console.error(error); }
 };
 
@@ -84,7 +85,7 @@ const prepararEdicion = (aviso) => {
 
 const cambiarEstado = async (id) => {
   try {
-    await fetch(`http://localhost:5000/api/admin/avisos/${id}/estado`, { method: 'PUT' });
+    await authFetch(`/api/admin/avisos/${id}/estado`, { method: 'PUT' });
     cargarAvisos();
   } catch (error) { console.error(error); }
 };
@@ -108,7 +109,7 @@ const borrarAviso = async (id) => {
 
   if (resultado.isConfirmed) {
     try {
-      const respuesta = await fetch(`http://localhost:5000/api/admin/avisos/${id}`, { method: 'DELETE' });
+      const respuesta = await authFetch(`/api/admin/avisos/${id}`, { method: 'DELETE' });
       if (respuesta.ok) {
         Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Aviso eliminado correctamente', showConfirmButton: false, timer: 2000 });
         cargarAvisos();

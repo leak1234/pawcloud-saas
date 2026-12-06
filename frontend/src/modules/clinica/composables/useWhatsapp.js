@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../core/services/api.js';
 
 export function useWhatsapp() {
   const enviando = ref(false);
@@ -25,9 +26,8 @@ export function useWhatsapp() {
     });
 
     try {
-      const respuesta = await fetch(`http://localhost:5000/api/whatsapp/instancia/${clinicaId}/enviar-manual`, {
+      const respuesta = await authFetch(`/api/whatsapp/instancia/${clinicaId}/enviar-manual`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           telefono: telefono,
           mensaje: mensaje
@@ -64,7 +64,7 @@ export function useWhatsapp() {
     const clinicaId = sessionStorage.getItem('clinica_id');
     
     try {
-      const respuesta = await fetch(`http://localhost:5000/api/whatsapp/instancia/${clinicaId}/logout`, {
+      const respuesta = await authFetch(`/api/whatsapp/instancia/${clinicaId}/logout`, {
         method: 'POST'
       });
 

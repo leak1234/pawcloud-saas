@@ -1,9 +1,11 @@
 from flask import request, jsonify
 from app import db
+from app.auth_utils import ROLES_SUPERADMIN, requerir_jwt
 from . import saas_admin_bp
 from .models import Plan
 
 @saas_admin_bp.route('/api/admin/planes', methods=['GET'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def obtener_planes():
     try:
         planes = Plan.query.order_by(Plan.id.asc()).all()
@@ -12,6 +14,7 @@ def obtener_planes():
         return jsonify({"error": str(e)}), 500
 
 @saas_admin_bp.route('/api/admin/planes', methods=['POST'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def crear_plan():
     data = request.get_json()
     if not all(campo in data for campo in ['nombre', 'precio', 'limite_usuarios', 'limite_pacientes']):
@@ -31,6 +34,7 @@ def crear_plan():
         return jsonify({"error": str(e)}), 500
     
 @saas_admin_bp.route('/api/admin/planes/<int:id>', methods=['PUT'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def actualizar_plan(id):
     try:
         plan = Plan.query.get(id)
@@ -49,6 +53,7 @@ def actualizar_plan(id):
         return jsonify({"error": str(e)}), 500
 
 @saas_admin_bp.route('/api/admin/planes/<int:id>/cambiar-estado', methods=['POST'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def cambiar_estado_plan(id):
     try:
         plan = Plan.query.get(id)

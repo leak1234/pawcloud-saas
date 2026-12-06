@@ -2,12 +2,14 @@ from flask import request, jsonify
 from werkzeug.security import generate_password_hash
 from datetime import datetime, timedelta
 from app import db
+from app.auth_utils import ROLES_SUPERADMIN, requerir_jwt
 from . import saas_admin_bp
 from .models import Clinica, Usuario, Plan, RegistroAuditoria
 
 
 # 1. OBTENER TODAS LAS CLÍNICAS (CON LÓGICA DE 3 ESTADOS)
 @saas_admin_bp.route('/api/admin/clinicas', methods=['GET'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def obtener_clinicas():
     clinicas = Clinica.query.order_by(Clinica.id.asc()).all()
     resultado = []
@@ -46,10 +48,16 @@ def obtener_clinicas():
 # 2. REGISTRAR NUEVA CLÍNICA
 @saas_admin_bp.route('/api/admin/registrar', methods=['POST'])
 def registrar_clinica():
+    admin_existente = Usuario.query.filter_by(rol='superadmin').first()
+    if admin_existente:
+        return requerir_jwt(ROLES_SUPERADMIN)(_registrar_clinica_impl)()
+    return _registrar_clinica_impl()
+
+
+def _registrar_clinica_impl():
     datos = request.get_json()
     # NUEVA SEGURIDAD: Solo permitir si es registro de clínica O si no hay superadmins aún
     if datos.get('rol') == 'superadmin':
-        # (Opcional) Verificar un token secreto o si ya existe admin
         admin_existente = Usuario.query.filter_by(rol='superadmin').first()
         if admin_existente:
              return jsonify({"error": "Ya existe un superadmin"}), 403
@@ -111,6 +119,7 @@ def registrar_clinica():
 
 # 3. ACTUALIZAR CLÍNICA
 @saas_admin_bp.route('/api/admin/clinicas/<int:id>', methods=['PUT'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def actualizar_clinica(id):
     try:
         datos = request.get_json()
@@ -159,6 +168,7 @@ def actualizar_clinica(id):
 
 # 4. CAMBIAR ESTADO MANUAL (SUSPENDER / REACTIVAR)
 @saas_admin_bp.route('/api/admin/clinicas/<int:id>/cambiar-estado', methods=['POST'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def cambiar_estado_clinica(id):
     clinica = Clinica.query.get(id)
     usuarios = Usuario.query.filter_by(clinica_id=id).all()
@@ -182,6 +192,7 @@ def cambiar_estado_clinica(id):
 
 # 5. RENOVAR SUSCRIPCIÓN MANUAL (+30 DÍAS)
 @saas_admin_bp.route('/api/admin/clinicas/<int:id>/renovar', methods=['POST'])
+@requerir_jwt(ROLES_SUPERADMIN)
 def renovar_suscripcion(id):
     try:
         clinica = Clinica.query.get(id)

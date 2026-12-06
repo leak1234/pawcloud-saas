@@ -101,9 +101,9 @@ const guardar = async () => {
   loading.value = true;
   try {
     if (props.editandoId) {
-      await axios.put(`http://localhost:5000/api/admin/planes/${props.editandoId}`, form.value);
+      await axios.put(`/api/admin/planes/${props.editandoId}`, form.value);
     } else {
-      await axios.post('http://localhost:5000/api/admin/planes', form.value);
+      await axios.post('/api/admin/planes', form.value);
     }
     
     Swal.fire({

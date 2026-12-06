@@ -1,11 +1,14 @@
 from flask import request, jsonify
 from werkzeug.security import generate_password_hash
 from app import db
+from app.auth_utils import ROLES_ADMIN, requerir_jwt
 from app.saas_admin.models import Usuario 
 from . import clinica_bp
+from .plan_limits import verificar_limite_usuarios
 
 # 1. OBTENER LISTA DE EMPLEADOS (ACTIVOS O INACTIVOS)
 @clinica_bp.route('/api/clinica/<int:clinica_id>/empleados', methods=['GET'])
+@requerir_jwt(ROLES_ADMIN)
 def obtener_empleados(clinica_id):
     estado = request.args.get('estado', 'activos')
     
@@ -26,7 +29,12 @@ def obtener_empleados(clinica_id):
 
 # 2. CREAR EMPLEADO
 @clinica_bp.route('/api/clinica/<int:clinica_id>/empleados', methods=['POST'])
+@requerir_jwt(ROLES_ADMIN)
 def crear_empleado(clinica_id):
+    permitido, error_limite = verificar_limite_usuarios(clinica_id)
+    if not permitido:
+        return jsonify({"error": error_limite}), 403
+
     datos = request.get_json()
     if Usuario.query.filter_by(email=datos['email']).first():
         return jsonify({"error": "Este correo ya está registrado en el sistema"}), 409
@@ -51,6 +59,7 @@ def crear_empleado(clinica_id):
 
 # 3. EDITAR EMPLEADO
 @clinica_bp.route('/api/clinica/<int:clinica_id>/empleados/<int:empleado_id>', methods=['PUT'])
+@requerir_jwt(ROLES_ADMIN)
 def editar_empleado(clinica_id, empleado_id):
     empleado = Usuario.query.filter_by(id=empleado_id, clinica_id=clinica_id).first()
     if not empleado: return jsonify({"error": "Empleado no encontrado"}), 404
@@ -73,6 +82,7 @@ def editar_empleado(clinica_id, empleado_id):
 
 # 4. ELIMINAR EMPLEADO (BORRADO LÓGICO)
 @clinica_bp.route('/api/clinica/<int:clinica_id>/empleados/<int:empleado_id>', methods=['DELETE'])
+@requerir_jwt(ROLES_ADMIN)
 def eliminar_empleado(clinica_id, empleado_id):
     empleado = Usuario.query.filter_by(id=empleado_id, clinica_id=clinica_id).first()
     if not empleado: return jsonify({"error": "Empleado no encontrado"}), 404
@@ -83,9 +93,15 @@ def eliminar_empleado(clinica_id, empleado_id):
 
 # 5. RESTAURAR EMPLEADO (VUELVE A ACTIVAR UN EMPLEADO INACTIVO)
 @clinica_bp.route('/api/clinica/<int:clinica_id>/empleados/<int:empleado_id>/restaurar', methods=['PATCH'])
+@requerir_jwt(ROLES_ADMIN)
 def restaurar_empleado(clinica_id, empleado_id):
     empleado = Usuario.query.filter_by(id=empleado_id, clinica_id=clinica_id).first()
     if not empleado: return jsonify({"error": "Empleado no encontrado"}), 404
+
+    if not empleado.activo:
+        permitido, error_limite = verificar_limite_usuarios(clinica_id)
+        if not permitido:
+            return jsonify({"error": error_limite}), 403
     
     # Lo volvemos a encender
     empleado.activo = True

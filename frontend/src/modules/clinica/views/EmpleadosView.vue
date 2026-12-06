@@ -105,6 +105,7 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue';
 import Swal from 'sweetalert2';
+import { authFetch } from '../../../core/services/api.js';
 import ModalEmpleado from '../components/empleados/ModalEmpleado.vue'; // <--- IMPORTACIÓN DEL HIJO
 
 const empleados = ref([]);
@@ -134,7 +135,7 @@ const empleadosPaginados = computed(() => empleadosFiltrados.value.slice((pagina
 
 const cargarEmpleados = async () => {
   const estado = viendoInactivos.value ? 'inactivos' : 'activos';
-  const respuesta = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/empleados?estado=${estado}`);
+  const respuesta = await authFetch(`/api/clinica/${clinicaId}/empleados?estado=${estado}`);
   if (respuesta.ok) empleados.value = await respuesta.json();
 };
 
@@ -151,7 +152,7 @@ const eliminarEmpleado = async (emp) => {
     icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545', confirmButtonText: 'Sí, suspender', reverseButtons: true
   });
   if (resultado.isConfirmed) {
-    const respuesta = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/empleados/${emp.id}`, { method: 'DELETE' });
+    const respuesta = await authFetch(`/api/clinica/${clinicaId}/empleados/${emp.id}`, { method: 'DELETE' });
     if (respuesta.ok) { cargarEmpleados(); Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Acceso suspendido', showConfirmButton: false, timer: 2000 }); }
   }
 };
@@ -163,7 +164,7 @@ const restaurarEmpleado = async (emp) => {
     icon: 'question', showCancelButton: true, confirmButtonColor: '#198754', confirmButtonText: 'Restaurar', reverseButtons: true
   });
   if (resultado.isConfirmed) {
-    const respuesta = await fetch(`http://localhost:5000/api/clinica/${clinicaId}/empleados/${emp.id}/restaurar`, { method: 'PATCH' });
+    const respuesta = await authFetch(`/api/clinica/${clinicaId}/empleados/${emp.id}/restaurar`, { method: 'PATCH' });
     if (respuesta.ok) { cargarEmpleados(); Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Acceso restaurado', showConfirmButton: false, timer: 2000 }); }
   }
 };

@@ -1,9 +1,11 @@
 from flask import request, jsonify
 from app import db
+from app.auth_utils import ROLES_ADMIN_RECEPCION, ROLES_CLINICA, requerir_jwt
 from .clinica_models import Dueno
 from . import clinica_bp
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/duenos', methods=['GET'])
+@requerir_jwt(ROLES_CLINICA)
 def obtener_duenos(clinica_id):
     estado = request.args.get('estado', 'activos')
     if estado == 'inactivos':
@@ -13,6 +15,7 @@ def obtener_duenos(clinica_id):
     return jsonify([d.to_dict() for d in duenos]), 200
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/duenos', methods=['POST'])
+@requerir_jwt(ROLES_CLINICA)
 def crear_dueno(clinica_id):
     datos = request.get_json()
     try:
@@ -32,6 +35,7 @@ def crear_dueno(clinica_id):
         return jsonify({"error": str(e)}), 500
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/duenos/<int:dueno_id>', methods=['PUT'])
+@requerir_jwt(ROLES_CLINICA)
 def editar_dueno(clinica_id, dueno_id):
     dueno = Dueno.query.filter_by(id=dueno_id, clinica_id=clinica_id).first()
     if not dueno: return jsonify({"error": "Cliente no encontrado"}), 404
@@ -44,6 +48,7 @@ def editar_dueno(clinica_id, dueno_id):
     return jsonify({"mensaje": "Datos actualizados"}), 200
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/duenos/<int:dueno_id>', methods=['DELETE'])
+@requerir_jwt(ROLES_ADMIN_RECEPCION)
 def eliminar_dueno(clinica_id, dueno_id):
     dueno = Dueno.query.filter_by(id=dueno_id, clinica_id=clinica_id).first()
     if not dueno: return jsonify({"error": "Cliente no encontrado"}), 404
@@ -52,6 +57,7 @@ def eliminar_dueno(clinica_id, dueno_id):
     return jsonify({"mensaje": "Cliente suspendido"}), 200
 
 @clinica_bp.route('/api/clinica/<int:clinica_id>/duenos/<int:dueno_id>/restaurar', methods=['PATCH'])
+@requerir_jwt(ROLES_ADMIN_RECEPCION)
 def restaurar_dueno(clinica_id, dueno_id):
     dueno = Dueno.query.filter_by(id=dueno_id, clinica_id=clinica_id).first()
     if not dueno: return jsonify({"error": "Cliente no encontrado"}), 404

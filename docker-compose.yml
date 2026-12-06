@@ -10,7 +10,7 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-
+      
   backend:
     build: ./backend
     container_name: pawcloud_backend
@@ -36,6 +36,7 @@ services:
       - AUTHENTICATION_TYPE=apikey
       - AUTHENTICATION_API_KEY=PawCloudGlobalKey123
       - DATABASE_PROVIDER=sqlite
+      - CONFIG_SESSION_PHONE_VERSION=2,3000,1057578925
     volumes:
       - ./evolution_data:/evolution/instances
 
